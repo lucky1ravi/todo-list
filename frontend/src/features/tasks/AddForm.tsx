@@ -14,9 +14,11 @@ export function AddForm({ onAdd }: Props) {
   const titleField = useRef<HTMLInputElement>(null);
   const dueField = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const saving = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving.current) return;
     const form = event.currentTarget;
     const title = titleField.current!.value.trim();
     const due = dueField.current!;
@@ -24,7 +26,10 @@ export function AddForm({ onAdd }: Props) {
 
     const found = formProblem(title, due.validity.badInput);
     setProblem(found);
-    if (!found && (await onAdd(title, due.value))) form.reset();
+    if (found) return;
+    saving.current = true;
+    if (await onAdd(title, due.value)) form.reset();
+    saving.current = false;
   }
 
   const error = (field: Problem["field"]) =>
