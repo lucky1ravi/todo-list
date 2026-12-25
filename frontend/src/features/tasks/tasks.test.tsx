@@ -189,3 +189,34 @@ test("returning reads the tasks again, and keeps typed text and the keyboard's p
   expect(document.activeElement).toBe(button);
   expect(page.field("Title").value).toBe("Half typed");
 });
+
+test("the page starts on All, and shows which view is chosen", async () => {
+  browser.seed([task(1, "Pay rent")]);
+  const page = await openPage();
+  expect(page.button("All").getAttribute("aria-current")).toBe("page");
+  await page.show("Done");
+  expect(page.button("Done").getAttribute("aria-current")).toBe("page");
+  expect(page.button("All").getAttribute("aria-current")).toBeNull();
+  page.close();
+  expect((await openPage()).button("All").getAttribute("aria-current")).toBe("page");
+});
+
+test("tasks that can't be read give no count, and are not called none", async () => {
+  browser.seed([task(1, "")]);
+  const page = await openPage();
+  expect(page.text()).toContain("can't be read");
+  expect(page.text()).not.toMatch(/\d open|no tasks/);
+});
+
+test("a task being changed stays in sight when another tab marks it done", async () => {
+  browser.seed([task(1, "Pay rent")]);
+  const page = await openPage();
+  await page.show("Open");
+  await page.startChange("Pay rent");
+  page.type("New title", "Half typed");
+  browser.seed([task(1, "Pay rent", "", true)]);
+  window.dispatchEvent(new Event("focus"));
+  await settle();
+  expect(page.field("New title").value).toBe("Half typed");
+  expect(page.text()).toContain("0 open");
+});

@@ -8,6 +8,13 @@ export interface Task {
 
 export type NewTask = Omit<Task, "id">;
 
+export const VIEWS = ["All", "Open", "Done"] as const;
+export type View = (typeof VIEWS)[number];
+
+export function inView({ done }: Task, view: View): boolean {
+  return view === "All" || done === (view === "Done");
+}
+
 const DUE = /^(\d{4,})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 /** Why a title, without its outer spaces, can't be used. Empty when it can. */
