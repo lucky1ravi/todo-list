@@ -1,6 +1,6 @@
-# Todo list
+# To-do list
 
-A secure start for a product that is one web page: React, TypeScript and Tailwind, with no server and no database. What a person types stays in their own browser.
+A to-do list on one web page: React and TypeScript, with no server and no database. What a person types stays in their own browser.
 
 ## Run it on your computer
 
@@ -27,4 +27,4 @@ The second line goes through the built page in a browser and checks accessibilit
 
 - Have people test it on the phones and browsers that your users have.
 - If it shows money, rates or legal words, have someone who knows check them.
-- If it starts to keep or send what people type, it needs a server, sign-in and a privacy notice. This start has none.
+- If it starts to send what people type, or to keep it anywhere but in their own browser, it needs a server, sign-in and a privacy notice. This page has none.
