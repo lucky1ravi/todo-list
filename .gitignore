@@ -1,0 +1,11 @@
+.env
+test-results/
+playwright-report/
+node_modules/
+dist/
+target/
+reports/
+.terraform/
+*.tfvars
+!example.tfvars
+*.tfstate*

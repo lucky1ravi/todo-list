@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* The product's colours. Change them here to match a brand. */
+@theme {
+  --color-brand: #1d4f91;
+  --color-brand-dark: #163c6e;
+  --color-ink: #17202e;
+  --color-soft: #586174;
+  --color-line: #d5d9e2;
+  --color-page: #f6f7f9;
+  --color-danger: #a32020;
+}
+
+body {
+  @apply bg-page text-ink antialiased;
+}
+
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-brand;
+}
+
+input,
+select {
+  @apply w-full rounded border border-line bg-white px-3 py-2;
+}

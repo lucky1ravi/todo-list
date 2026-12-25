@@ -1,0 +1,145 @@
+# Puts a version of the product on AWS. It never runs by itself: a person starts it
+# (Actions, Release, Run workflow). It releases only a commit of main whose tests passed,
+# and to production only what has run on staging and passed UAT. See infra/README.md.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to
+        type: choice
+        options: [staging, production]
+        default: staging
+      version:
+        description: The full commit to release. Empty means the newest; an older one goes back.
+        type: string
+        default: ''
+
+permissions: { contents: read }
+
+concurrency:
+  group: release-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    # Set who may approve a release under Settings, Environments, where your plan offers it.
+    environment: ${{ inputs.environment }}
+    defaults:
+      run: { shell: bash }
+    permissions:
+      contents: read
+      checks: read
+      deployments: read
+      statuses: read
+      id-token: write
+    env:
+      TARGET: ${{ inputs.environment }}
+      VERSION: ${{ inputs.version || github.sha }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_DEFAULT_REGION: ${{ vars.AWS_REGION }}
+      RELEASE_ROLE: ${{ vars.AWS_RELEASE_ROLE }}
+      BUCKET: ${{ vars.AWS_BUCKET }}
+      DISTRIBUTION: ${{ vars.AWS_DISTRIBUTION }}
+      PRODUCT_URL: ${{ vars.PRODUCT_URL }}
+      SKIP_STAGING: ${{ vars.SKIP_STAGING }}
+      SKIP_UAT: ${{ vars.SKIP_UAT }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check that this version may be released
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || fail "Start the release from main."
+          [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || fail "Give the full commit, 40 characters."
+          for name in AWS_REGION RELEASE_ROLE BUCKET DISTRIBUTION PRODUCT_URL; do
+            [ -n "${!name}" ] || fail "The $TARGET environment has no value for $name."
+          done
+          where=$(gh api "repos/$GH_REPO/compare/$VERSION...main" -q .status)
+          [ "$where" = ahead ] || [ "$where" = identical ] || fail "This commit isn't on main."
+          for check in tests; do
+            passed=$(gh api "repos/$GH_REPO/commits/$VERSION/check-runs?check_name=$check&filter=latest" \
+              -q '[.check_runs[] | select(.conclusion == "success")] | length')
+            [ "$passed" -gt 0 ] || fail "The check '$check' hasn't passed for this commit."
+          done
+          if [ "$TARGET" = production ] && [ "$SKIP_STAGING" != true ]; then
+            found=
+            for id in $(gh api "repos/$GH_REPO/deployments?sha=$VERSION&environment=staging" -q '.[].id'); do
+              ok=$(gh api "repos/$GH_REPO/deployments/$id/statuses" \
+                -q '[.[] | select(.state == "success")] | length')
+              [ "$ok" -gt 0 ] && found=yes
+            done
+            [ -n "$found" ] || fail "Release this commit to staging first."
+          fi
+          if [ "$TARGET" = production ] && [ "$SKIP_UAT" != true ]; then
+            # The newest answer counts.
+            signed=$(gh api "repos/$GH_REPO/commits/$VERSION/statuses?per_page=100" \
+              -q '[.[] | select(.context == "uat")][0].state')
+            [ "$signed" = success ] || fail "UAT hasn't passed this version. Run 'UAT sign-off' first."
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ env.VERSION }}', persist-credentials: false }
+
+      - name: List every part of this version (SBOM)
+        run: |
+          mkdir -p sbom
+          (cd frontend && npm sbom --package-lock-only --sbom-format cyclonedx > ../sbom/screens.json)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'parts-${{ env.VERSION }}', path: sbom, retention-days: 90 }
+
+      # GitHub proves to AWS which repository and environment this is. No key is stored.
+      - name: Sign in to AWS
+        run: |
+          token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          echo "::add-mask::$token"
+          keys=$(aws sts assume-role-with-web-identity \
+            --role-arn "$RELEASE_ROLE" --role-session-name release \
+            --web-identity-token "$token" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)
+          read -r id secret session <<< "$keys"
+          echo "::add-mask::$secret"
+          echo "::add-mask::$session"
+          {
+            echo "AWS_ACCESS_KEY_ID=$id"
+            echo "AWS_SECRET_ACCESS_KEY=$secret"
+            echo "AWS_SESSION_TOKEN=$session"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+
+      - name: Build the page
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund && npm run build
+
+      # Files with a fingerprint in their name never change. The rest is asked for again.
+      - name: Put the new version online
+        run: |
+          aws s3 sync frontend/dist/assets "s3://$BUCKET/assets" \
+            --cache-control "public, max-age=31536000, immutable"
+          aws s3 sync frontend/dist "s3://$BUCKET" --delete --exclude "assets/*" \
+            --cache-control "no-cache"
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*"
+
+      - name: Check that the product answers
+        run: curl -sSf --retry 10 --retry-delay 6 --retry-all-errors "$PRODUCT_URL" > /dev/null
+
+      # Passive checks of the running product, as a stranger sees it. Production takes only a
+      # version whose staging release succeeded, so a serious finding stops it here.
+      - name: Scan staging for weak points
+        if: env.TARGET == 'staging' && vars.SKIP_SCAN != 'true'
+        run: |
+          mkdir -m 777 scan
+          docker run --rm -v "$PWD/scan:/zap/wrk" \
+            ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            zap-baseline.py -t "$PRODUCT_URL" -J report.json -r report.html -I
+          high=$(jq '[.site[].alerts[] | select(.riskcode == "3")] | length' scan/report.json)
+          [ "$high" = 0 ] || { echo "::error::The scan found $high serious weak points. See scan-report."; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && env.TARGET == 'staging' && vars.SKIP_SCAN != 'true'
+        with: { name: 'scan-report', path: scan, if-no-files-found: ignore }
