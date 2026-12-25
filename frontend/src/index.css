@@ -27,6 +27,9 @@ button.primary { background: var(--main); color: #fff; }
 .error, .alert { animation: flash .6s; }
 @keyframes flash { from { opacity: .2; } to { opacity: 1; } }
 ul { list-style: none; margin: 0; padding: 0; }
-li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.tick { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 2px solid var(--main); font-size: 22px; line-height: 1; }
+.done .tick { background: var(--main); color: #fff; }
 .name { font-weight: 600; overflow-wrap: anywhere; }
+.done .name { text-decoration: line-through; color: var(--quiet); }
 .meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; color: var(--quiet); }

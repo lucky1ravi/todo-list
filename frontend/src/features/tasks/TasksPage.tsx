@@ -29,6 +29,22 @@ export function TasksPage() {
     return true;
   }
 
+  async function setDone({ id, title }: Task, done: boolean) {
+    try {
+      setTasks(await store.setDone(id, done));
+      setAlert("");
+    } catch (error) {
+      // The message below tells of the failure. If reading fails too, the last list stays.
+      const saved = await store.load().catch(() => null);
+      if (saved) setTasks(saved);
+      const reason =
+        error instanceof store.DeletedTask
+          ? "this task was deleted in another tab."
+          : `"${title}" was not marked ${done ? "done" : "not done"}. The browser's storage is full or blocked.`;
+      setAlert(`The change was not saved: ${reason}${saved ? " The list shows what is really saved." : ""}`);
+    }
+  }
+
   return (
     <main>
       <header>
@@ -56,12 +72,29 @@ export function TasksPage() {
         <AddForm onAdd={add} />
         <section aria-label="Tasks">
           <ul>
-            {tasks.map((task) => (
-              <li key={task.id}>
-                <div className="name">{task.title}</div>
-                <div className="meta">{dueText(task.due)}</div>
-              </li>
-            ))}
+            {tasks.map((task) => {
+              const action = task.done ? "Mark not done" : "Mark done";
+              return (
+                <li key={task.id} className={task.done ? "done" : undefined}>
+                  <button
+                    type="button"
+                    className="tick"
+                    aria-label={`${action}: ${task.title}`}
+                    title={action}
+                    onClick={() => setDone(task, !task.done)}
+                  >
+                    {task.done ? "✓" : ""}
+                  </button>
+                  <div>
+                    <div className="name">{task.title}</div>
+                    <div className="meta">
+                      <span>{dueText(task.due)}</span>
+                      {task.done && <span>Done</span>}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </section>
       </div>

@@ -70,3 +70,28 @@ test("due dates are written in words, also for unusual years", () => {
   expect(dueText("0099-03-14")).not.toContain("1999");
   expect(dueText("12031-03-14")).toContain("12031");
 });
+
+test("setDone writes the wanted state, also when it is saved already", async () => {
+  browser.seed([task(1, "Pay rent", "2031-03-14", true)]);
+  await store.setDone(1, true);
+  expect(browser.saved()).toEqual([task(1, "Pay rent", "2031-03-14", true)]);
+});
+
+test("a task deleted in another tab is not written again, and leaves the list", async () => {
+  browser.seed([task(1, "Pay rent")]);
+  const page = await openPage();
+  browser.seed([]);
+  await page.markDone("Pay rent");
+  expect(page.text()).toContain("this task was deleted in another tab");
+  expect(page.listed("Pay rent")).toBe(false);
+  expect(browser.saved()).toEqual([]);
+});
+
+test("when a mark can't be saved, the task stays open and the page says so", async () => {
+  browser.seed([task(1, "Pay rent")]);
+  const page = await openPage();
+  browser.full = true;
+  await page.markDone("Pay rent");
+  expect(page.text()).toContain('"Pay rent" was not marked done');
+  expect(page.isOpen("Pay rent")).toBe(true);
+});
