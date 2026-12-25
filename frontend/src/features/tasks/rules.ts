@@ -39,10 +39,24 @@ export function inListOrder(a: Task, b: Task): number {
   if (a.due === b.due) return b.id - a.id;
   if (!a.due) return 1;
   if (!b.due) return -1;
-  const year = (due: string) => Number(due.slice(0, -6));
-  const day = (due: string) => due.slice(-6);
   // Two ways of writing one date are a tie, so the newer task comes first.
-  return year(a.due) - year(b.due) || day(a.due).localeCompare(day(b.due)) || b.id - a.id;
+  return compareDates(a.due, b.due) || b.id - a.id;
+}
+
+function compareDates(a: string, b: string): number {
+  const year = (date: string) => Number(date.slice(0, -6));
+  return year(a) - year(b) || a.slice(-6).localeCompare(b.slice(-6));
+}
+
+/** The date by the device's clock, as `YYYY-MM-DD`. Not `toISOString`, which gives the date in UTC. */
+export function todayText(now: Date): string {
+  const two = (part: number) => String(part).padStart(2, "0");
+  return `${String(now.getFullYear()).padStart(4, "0")}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+/** Whether an open task's due date is before today. */
+export function isPastDue({ due, done }: Task, today: string): boolean {
+  return !done && due !== "" && compareDates(due, today) < 0;
 }
 
 /** Whether a saved value keeps the rules of the data model (the id aside). */

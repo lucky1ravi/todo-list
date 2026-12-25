@@ -28,11 +28,13 @@ button.primary { background: var(--main); color: #fff; }
 @keyframes flash { from { opacity: .2; } to { opacity: 1; } }
 ul { list-style: none; margin: 0; padding: 0; }
 li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+li.late { background: var(--bad-soft); border-left: 5px solid var(--bad); padding-left: 8px; padding-right: 8px; }
 .tick { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 2px solid var(--main); font-size: 22px; line-height: 1; }
 .done .tick { background: var(--main); color: #fff; }
 .name { font-weight: 600; overflow-wrap: anywhere; }
 .done .name { text-decoration: line-through; color: var(--quiet); }
 .meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; color: var(--quiet); }
+.badge { font-weight: 700; color: var(--bad); }
 .acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; }
 @media (min-width: 640px) {
   li { grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; }
