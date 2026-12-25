@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { App } from "../../App";
-import { browser, openPage, task } from "../../acceptance/support/page";
-import { dueText, inListOrder } from "./rules";
+import { browser, openPage, setToday, settle, task, TODAY } from "../../acceptance/support/page";
+import { dueText, inListOrder, isPastDue, todayText } from "./rules";
 import * as store from "./store";
 
 test("the page opens with its heading", () => {
@@ -154,4 +154,38 @@ test("a task deleted in another tab is not written again by a change", async () 
   expect(page.text()).toContain("this task was deleted in another tab");
   expect(page.queryField("New title")).toBeNull();
   expect(browser.saved()).toEqual([]);
+});
+
+test("today is the device's local date, also just after midnight", () => {
+  expect(todayText(new Date(2031, 2, 4, 0, 5))).toBe("2031-03-04");
+  expect(todayText(new Date(2031, 2, 4, 23, 55))).toBe("2031-03-04");
+});
+
+test("past due compares years by their value", () => {
+  expect(isPastDue(task(1, "Far", "12031-01-01"), TODAY)).toBe(false);
+  expect(isPastDue(task(2, "Old", "0099-12-31"), TODAY)).toBe(true);
+  expect(isPastDue(task(3, "Padded today", "02031-03-14"), TODAY)).toBe(false);
+});
+
+test("a click after the date changed marks the task", async () => {
+  browser.seed([task(1, "Pay rent", TODAY)]);
+  const page = await openPage();
+  expect(page.text()).toContain("(today)");
+  setToday(15, 0, 1);
+  await page.click(page.field("Title"));
+  expect(page.pastDue("Pay rent")).toBe(true);
+});
+
+test("returning reads the tasks again, and keeps typed text and the keyboard's place", async () => {
+  browser.seed([task(1, "First", "2031-03-20"), task(2, "Second", "2031-03-21")]);
+  const page = await openPage();
+  page.type("Title", "Half typed");
+  const button = page.button("Change First");
+  button.focus();
+  browser.seed([task(1, "First", "2031-03-22"), task(2, "Second", "2031-03-21")]);
+  window.dispatchEvent(new Event("focus"));
+  await settle();
+  expect(page.order(["First", "Second"])).toEqual(["Second", "First"]);
+  expect(document.activeElement).toBe(button);
+  expect(page.field("Title").value).toBe("Half typed");
 });

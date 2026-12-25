@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AddForm } from "./AddForm";
 import { EditForm } from "./EditForm";
-import { dueText, inListOrder, type Task } from "./rules";
+import { dueText, inListOrder, isPastDue, todayText, type Task } from "./rules";
 import * as store from "./store";
+
+const UNREADABLE = "Your saved tasks can't be read. No changes can be made, and the saved data is left as it is.";
 
 export function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -11,11 +13,38 @@ export function TasksPage() {
   const [editing, setEditing] = useState<number | null>(null);
   const focusNext = useRef<number | null>(null);
 
+  const [today, setToday] = useState(() => todayText(new Date()));
+  const read = useCallback(
+    () =>
+      store.load().then(
+        (saved) => {
+          setTasks(saved);
+          setAlert((shown) => (shown === UNREADABLE ? "" : shown));
+        },
+        () => setAlert(UNREADABLE),
+      ),
+    [],
+  );
+
+  useEffect(() => void read(), [read]);
+
+  // The date can change while the page is open, and so can the tasks, in another tab.
   useEffect(() => {
-    store.load().then(setTasks, () =>
-      setAlert("Your saved tasks can't be read. No changes can be made, and the saved data is left as it is."),
-    );
-  }, []);
+    const renewDate = () => setToday(todayText(new Date()));
+    const comeBack = () => {
+      renewDate();
+      void read();
+    };
+    const listeners = [
+      [document, "visibilitychange", comeBack],
+      [window, "focus", comeBack],
+      [window, "pageshow", comeBack],
+      [document, "click", renewDate],
+      [document, "keydown", renewDate],
+    ] as const;
+    listeners.forEach(([target, name, listener]) => target.addEventListener(name, listener));
+    return () => listeners.forEach(([target, name, listener]) => target.removeEventListener(name, listener));
+  }, [read]);
 
   async function add(title: string, due: string) {
     let saved: Task[];
@@ -114,8 +143,9 @@ export function TasksPage() {
                 );
               }
               const action = task.done ? "Mark not done" : "Mark done";
+              const late = isPastDue(task, today);
               return (
-                <li key={task.id} className={task.done ? "done" : undefined}>
+                <li key={task.id} className={task.done ? "done" : late ? "late" : undefined}>
                   <button
                     type="button"
                     className="tick"
@@ -128,7 +158,11 @@ export function TasksPage() {
                   <div>
                     <div className="name">{task.title}</div>
                     <div className="meta">
-                      <span>{dueText(task.due)}</span>
+                      {late && <span className="badge">⚠ Past due</span>}
+                      <span>
+                        {dueText(task.due)}
+                        {task.due === today && " (today)"}
+                      </span>
                       {task.done && <span>Done</span>}
                     </div>
                   </div>
