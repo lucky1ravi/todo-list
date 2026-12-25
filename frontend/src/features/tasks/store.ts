@@ -16,17 +16,25 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-/** One transaction: read and check all tasks, add the new one if given, and read again. */
-function transact(db: IDBDatabase, added?: NewTask): Promise<Task[]> {
+/** Writes one change. It gets the saved tasks, and gives back why it can't be made, if so. */
+type Change = (store: IDBObjectStore, tasks: Task[]) => Error | void;
+
+/** One transaction: read and check all tasks, make the change if given, and read again. */
+function transact(db: IDBDatabase, change?: Change): Promise<Task[]> {
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE, added ? "readwrite" : "readonly");
+    const transaction = db.transaction(STORE, change ? "readwrite" : "readonly");
     const store = transaction.objectStore(STORE);
     let saved: Task[] = [];
-    let damaged: Error | undefined;
+    let refused: Error | undefined;
 
     // The list counts only when the transaction is complete: full storage can show up that late.
     transaction.oncomplete = () => resolve(saved);
-    transaction.onabort = () => reject(damaged ?? transaction.error);
+    transaction.onabort = () => reject(refused ?? transaction.error);
+
+    function refuse(reason: Error) {
+      refused = reason;
+      transaction.abort();
+    }
 
     function read(then: (tasks: Task[]) => void) {
       const request = store.getAll();
@@ -35,19 +43,19 @@ function transact(db: IDBDatabase, added?: NewTask): Promise<Task[]> {
         if (tasks.every(followsRules)) {
           then(tasks as Task[]);
         } else {
-          damaged = new Error("A saved task can't be read.");
-          transaction.abort();
+          refuse(new Error("A saved task can't be read."));
         }
       };
     }
 
     read((tasks) => {
-      if (!added) {
+      if (!change) {
         saved = tasks;
         return;
       }
-      store.add(added);
-      read((after) => (saved = after));
+      const reason = change(store, tasks);
+      if (reason) refuse(reason);
+      else read((after) => (saved = after));
     });
   });
 }
@@ -55,11 +63,11 @@ function transact(db: IDBDatabase, added?: NewTask): Promise<Task[]> {
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Runs the calls one after another, so an older answer never replaces a newer list. */
-function inTurn(added?: NewTask): Promise<Task[]> {
+function inTurn(change?: Change): Promise<Task[]> {
   const result = queue.then(async () => {
     const db = await open();
     try {
-      return await transact(db, added);
+      return await transact(db, change);
     } finally {
       db.close();
     }
@@ -73,5 +81,15 @@ export const load = () => inTurn();
 
 export async function add(task: NewTask): Promise<Task[]> {
   if (!followsRules(task)) throw new Error("The task breaks the rules of the data model.");
-  return inTurn(task);
+  return inTurn((store) => void store.add(task));
 }
+
+export class DeletedTask extends Error {}
+
+/** Writes the wanted state, whatever is saved now. A task that is gone is not written again. */
+export const setDone = (id: number, done: boolean) =>
+  inTurn((store, tasks) => {
+    const task = tasks.find((saved) => saved.id === id);
+    if (!task) return new DeletedTask("This task was deleted in another tab.");
+    store.put({ ...task, done });
+  });
