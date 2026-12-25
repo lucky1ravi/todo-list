@@ -4,7 +4,7 @@ import { formProblem, type Problem, type Task } from "./rules";
 interface Props {
   task: Task;
   /** Saves the change. When it is not saved, the form stays open with the typed text. */
-  onSave: (title: string, due: string) => void;
+  onSave: (title: string, due: string) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -13,6 +13,7 @@ export function EditForm({ task, onSave, onCancel }: Props) {
   const titleField = useRef<HTMLInputElement>(null);
   const dueField = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const saving = useRef(false);
 
   useEffect(() => titleField.current!.focus(), []);
 
@@ -25,15 +26,19 @@ export function EditForm({ task, onSave, onCancel }: Props) {
     return () => document.removeEventListener("keydown", escape);
   }, [onCancel]);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving.current) return;
     const title = titleField.current!.value.trim();
     const due = dueField.current!;
     titleField.current!.focus();
 
     const found = formProblem(title, due.validity.badInput);
     setProblem(found);
-    if (!found) onSave(title, due.value);
+    if (found) return;
+    saving.current = true;
+    await onSave(title, due.value);
+    saving.current = false;
   }
 
   const error = (field: Problem["field"]) =>

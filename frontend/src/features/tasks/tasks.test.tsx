@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { App } from "../../App";
 import { browser, openPage, setToday, settle, task, TODAY } from "../../acceptance/support/page";
@@ -296,4 +296,73 @@ test("a failed add shows the list as it is saved now", async () => {
   await page.add("Pay rent");
   expect(page.listed("From another tab")).toBe(true);
   expect(page.text()).toContain("The list shows what is really saved.");
+});
+
+const three = () => [task(1, "First", "2031-03-20"), task(2, "Second", "2031-03-21"), task(3, "Third", "2031-03-22")];
+
+test("a task that leaves the view hands the keyboard to the next one, or the one before", async () => {
+  browser.seed(three());
+  const page = await openPage();
+  await page.show("Open");
+  await page.markDone("Second");
+  expect(document.activeElement).toBe(page.button("Mark done: Third"));
+  await page.markDone("Third");
+  expect(document.activeElement).toBe(page.button("Mark done: First"));
+  await page.markDone("First");
+  expect(document.activeElement).toBe(page.button("Open"));
+});
+
+test("after a delete the keyboard is on the next task, also when it was deleted elsewhere", async () => {
+  browser.seed(three());
+  const page = await openPage();
+  await page.remove("First");
+  expect(document.activeElement).toBe(page.button("Mark done: Second"));
+  await page.startChange("Second");
+  browser.seed([task(3, "Third", "2031-03-22")]);
+  await page.click(page.button("Save"));
+  expect(document.activeElement).toBe(page.button("Mark done: Third"));
+});
+
+test("a double click on the round button changes one task only", async () => {
+  browser.seed(three());
+  const page = await openPage();
+  await page.show("Open");
+  await page.user.click(page.button("Mark done: First"));
+  await settle();
+  // In a real browser the next task has moved up under the pointer by now.
+  fireEvent.click(page.button("Mark done: Second"), { detail: 2 });
+  await settle();
+  expect(browser.saved().map(({ done }) => done)).toEqual([true, false, false]);
+});
+
+test("a held Enter does nothing more on a button or in a field", async () => {
+  browser.seed(three());
+  const page = await openPage();
+  await page.show("Open");
+  page.button("Mark done: First").focus();
+  await page.user.keyboard("{Enter>}");
+  await settle();
+  expect(fireEvent.keyDown(document.activeElement!, { key: "Enter", repeat: true })).toBe(false);
+  expect(fireEvent.keyDown(page.field("Title"), { key: "Enter", repeat: true })).toBe(false);
+  expect(fireEvent.keyDown(page.field("Title"), { key: "Enter" })).toBe(true);
+});
+
+test("a second Add task or Save is ignored while the first is running", async () => {
+  const page = await openPage();
+  page.type("Title", "Pay rent");
+  const form = page.field("Title").closest("form")!;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  await settle();
+  expect(browser.saved()).toEqual([task(1, "Pay rent")]);
+
+  await page.startChange("Pay rent");
+  page.type("New title", "Pay the rent");
+  const edit = vi.spyOn(store, "edit");
+  const change = page.field("New title").closest("form")!;
+  fireEvent.submit(change);
+  fireEvent.submit(change);
+  await settle();
+  expect(edit).toHaveBeenCalledTimes(1);
+  edit.mockRestore();
 });
