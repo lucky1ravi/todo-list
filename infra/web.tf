@@ -50,7 +50,7 @@ resource "aws_cloudfront_response_headers_policy" "safe" {
   name = "${local.name}-safe"
   security_headers_config {
     content_security_policy {
-      content_security_policy = "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+      content_security_policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
       override                = true
     }
     content_type_options {
@@ -109,6 +109,11 @@ resource "aws_cloudfront_distribution" "page" {
   viewer_certificate {
     cloudfront_default_certificate = true
   }
+
+  # People keep their tasks under this address, so Terraform must not delete it.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 data "aws_iam_policy_document" "page_read" {
@@ -145,4 +150,22 @@ resource "aws_s3_bucket_policy" "page" {
   bucket     = aws_s3_bucket.page.id
   policy     = data.aws_iam_policy_document.page_read.json
   depends_on = [aws_s3_bucket_public_access_block.page]
+}
+
+# Writes to the account's manager when the month costs more than expected.
+resource "aws_budgets_budget" "monthly" {
+  count        = var.budget_email == "" ? 0 : 1
+  name         = "${local.name}-monthly"
+  budget_type  = "COST"
+  limit_amount = "5"
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
+    subscriber_email_addresses = [var.budget_email]
+  }
 }

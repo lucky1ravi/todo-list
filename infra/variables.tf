@@ -41,3 +41,8 @@ variable "create_github_provider" {
   type        = bool
   default     = true
 }
+
+variable "budget_email" {
+  description = "Gets a mail when a month costs more than 5 US$. Leave empty only if the account already has a budget alert."
+  type        = string
+}

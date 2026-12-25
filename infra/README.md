@@ -11,6 +11,8 @@ With little traffic, close to nothing: you pay for the stored files and for what
 - HTTPS only, with AWS's free address, and safety headers.
 - A bucket that nobody can read but CloudFront, encrypted, with older versions kept.
 - Releases from GitHub without any stored AWS key.
+- A mail to `budget_email` when a month's AWS cost passes 5 US$. The limit counts the whole
+  account, so give the address for staging or production, and leave the other empty (`""`).
 
 ## Set it up (once for each of staging and production)
 
@@ -35,6 +37,10 @@ Production takes only a version that ran on staging and passed UAT:
 4. Release the same commit to `production`.
 
 To release without it, set the variable `SKIP_UAT` to `true` in the `production` environment.
+
+A staging release that succeeds marks its commit `staging`, and both checks look for that
+mark. To go back, release an earlier commit that has it, or revert the change on `main` and
+release the new commit the same way.
 
 ## What every release also does
 
