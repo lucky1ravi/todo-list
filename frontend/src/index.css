@@ -33,3 +33,11 @@ li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px 12px; p
 .name { font-weight: 600; overflow-wrap: anywhere; }
 .done .name { text-decoration: line-through; color: var(--quiet); }
 .meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; color: var(--quiet); }
+.acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; }
+@media (min-width: 640px) {
+  li { grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; }
+  .acts { grid-column: 3; }
+  li.editing { grid-template-columns: 44px minmax(0, 1fr); }
+}
+li form { grid-column: 1 / -1; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }

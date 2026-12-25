@@ -17,6 +17,34 @@ export function titleProblem(title: string): string {
   return length > 200 ? `This title has ${length} characters. The limit is 200.` : "";
 }
 
+export interface Problem {
+  field: "title" | "due";
+  text: string;
+}
+
+/** Why a form can't be saved, or null. The title comes without its outer spaces. */
+export function formProblem(title: string, halfTypedDue: boolean): Problem | null {
+  const wrongTitle = titleProblem(title);
+  if (wrongTitle) return { field: "title", text: wrongTitle };
+  // The browser reports a half-typed date as empty, so it would vanish silently.
+  if (halfTypedDue) return { field: "due", text: "The due date is not complete. Fill it in or clear it." };
+  return null;
+}
+
+/**
+ * The order of the list: earliest due date first, tasks without a date last, then the newest.
+ * A year can have more than 4 digits, also with leading zeros, so years are compared as numbers.
+ */
+export function inListOrder(a: Task, b: Task): number {
+  if (a.due === b.due) return b.id - a.id;
+  if (!a.due) return 1;
+  if (!b.due) return -1;
+  const year = (due: string) => Number(due.slice(0, -6));
+  const day = (due: string) => due.slice(-6);
+  // Two ways of writing one date are a tie, so the newer task comes first.
+  return year(a.due) - year(b.due) || day(a.due).localeCompare(day(b.due)) || b.id - a.id;
+}
+
 /** Whether a saved value keeps the rules of the data model (the id aside). */
 export function followsRules(value: unknown): value is NewTask {
   if (typeof value !== "object" || value === null) return false;

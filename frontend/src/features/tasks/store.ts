@@ -86,6 +86,16 @@ export async function add(task: NewTask): Promise<Task[]> {
 
 export class DeletedTask extends Error {}
 
+/** Writes title and due date only, on the task as saved now. A task that is gone is not written again. */
+export const edit = (id: number, title: string, due: string) =>
+  inTurn((store, tasks) => {
+    const task = tasks.find((saved) => saved.id === id);
+    if (!task) return new DeletedTask("This task was deleted in another tab.");
+    const changed = { ...task, title, due };
+    if (!followsRules(changed)) return new Error("The task breaks the rules of the data model.");
+    store.put(changed);
+  });
+
 /** Writes the wanted state, whatever is saved now. A task that is gone is not written again. */
 export const setDone = (id: number, done: boolean) =>
   inTurn((store, tasks) => {

@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { titleProblem } from "./rules";
+import { formProblem, type Problem } from "./rules";
 
 interface Props {
   /** Saves the task. False when it was not saved, so that the typed text stays. */
@@ -13,7 +13,7 @@ interface Props {
 export function AddForm({ onAdd }: Props) {
   const titleField = useRef<HTMLInputElement>(null);
   const dueField = useRef<HTMLInputElement>(null);
-  const [problem, setProblem] = useState<{ field: "title" | "due"; text: string } | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -22,19 +22,12 @@ export function AddForm({ onAdd }: Props) {
     const due = dueField.current!;
     titleField.current!.focus();
 
-    const wrongTitle = titleProblem(title);
-    if (wrongTitle) {
-      setProblem({ field: "title", text: wrongTitle });
-    } else if (due.validity.badInput) {
-      // The browser reports a half-typed date as empty, so it would vanish silently.
-      setProblem({ field: "due", text: "The due date is not complete. Fill it in or clear it." });
-    } else {
-      setProblem(null);
-      if (await onAdd(title, due.value)) form.reset();
-    }
+    const found = formProblem(title, due.validity.badInput);
+    setProblem(found);
+    if (!found && (await onAdd(title, due.value))) form.reset();
   }
 
-  const error = (field: "title" | "due") =>
+  const error = (field: Problem["field"]) =>
     problem?.field === field && (
       <p className="error" role="alert">
         {problem.text}
