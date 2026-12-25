@@ -103,3 +103,6 @@ export const setDone = (id: number, done: boolean) =>
     if (!task) return new DeletedTask("This task was deleted in another tab.");
     store.put({ ...task, done });
   });
+
+/** Deletes this one task. One that is gone already is no failure. */
+export const remove = (id: number) => inTurn((store) => void store.delete(id));

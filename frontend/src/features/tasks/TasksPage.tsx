@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AddForm } from "./AddForm";
+import { DeleteDialog } from "./DeleteDialog";
 import { EditForm } from "./EditForm";
 import { dueText, inListOrder, inView, isPastDue, todayText, VIEWS, type Task, type View } from "./rules";
 import * as store from "./store";
@@ -13,7 +14,10 @@ export function TasksPage() {
   const [alert, setAlert] = useState("");
   /** The id of the task being changed. */
   const [editing, setEditing] = useState<number | null>(null);
-  const focusNext = useRef<number | null>(null);
+  /** The id of the task that the delete question is about. */
+  const [asking, setAsking] = useState<number | null>(null);
+  /** The id of the button to put the keyboard on. */
+  const focusNext = useRef<string | null>(null);
 
   const [today, setToday] = useState(() => todayText(new Date()));
   const read = useCallback(
@@ -97,20 +101,41 @@ export function TasksPage() {
 
   /** Closes the form of this task, and puts the keyboard back on its Change button. */
   const close = useCallback((id: number) => {
-    focusNext.current = id;
+    focusNext.current = `change-${id}`;
     setEditing((open) => (open === id ? null : open));
   }, []);
   const cancel = useCallback(() => close(editing!), [close, editing]);
 
+  /** Closes the delete question, and puts the keyboard back on the task's Delete button. */
+  const keep = useCallback(() => {
+    focusNext.current = `delete-${asking}`;
+    setAsking(null);
+  }, [asking]);
+
+  async function remove({ id, title }: Task) {
+    // The keyboard goes back to Delete, where it stays if the task can't be deleted.
+    focusNext.current = `delete-${id}`;
+    setAsking(null);
+    try {
+      setTasks(await store.remove(id));
+      setAlert("");
+    } catch (error) {
+      await notSaved(error, `"${title}" was not deleted`);
+    }
+  }
+
   // Only after the list is drawn again is there a button to go to.
   useEffect(() => {
     if (focusNext.current === null) return;
-    document.getElementById(`change-${focusNext.current}`)?.focus();
+    document.getElementById(focusNext.current)?.focus();
     focusNext.current = null;
   });
 
   // The task being changed stays in sight, so that another tab can't take away the typed text.
   const shown = tasks?.filter((task) => task.id === editing || inView(task, view)).sort(inListOrder);
+
+  // A task deleted in another tab takes its question with it.
+  const asked = tasks?.find((task) => task.id === asking);
 
   return (
     <main>
@@ -201,6 +226,17 @@ export function TasksPage() {
                     >
                       Change
                     </button>
+                    <button
+                      type="button"
+                      id={`delete-${task.id}`}
+                      aria-label={`Delete ${task.title}`}
+                      onClick={() => {
+                        setEditing(null);
+                        setAsking(task.id);
+                      }}
+                    >
+                      Delete
+                    </button>
                   </div>
                 </li>
               );
@@ -208,6 +244,7 @@ export function TasksPage() {
           </ul>
         </section>
       </div>
+      {asked && <DeleteDialog title={asked.title} onDelete={() => remove(asked)} onCancel={keep} />}
     </main>
   );
 }
