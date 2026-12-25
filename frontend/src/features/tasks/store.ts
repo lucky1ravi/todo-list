@@ -43,7 +43,7 @@ function transact(db: IDBDatabase, change?: Change): Promise<Task[]> {
         if (tasks.every(followsRules)) {
           then(tasks as Task[]);
         } else {
-          refuse(new Error("A saved task can't be read."));
+          refuse(new Unreadable("A saved task can't be read."));
         }
       };
     }
@@ -85,6 +85,11 @@ export async function add(task: NewTask): Promise<Task[]> {
 }
 
 export class DeletedTask extends Error {}
+/** A saved task breaks a rule, so the whole list counts as unreadable and nothing is written. */
+export class Unreadable extends Error {}
+
+/** Whether the browser gives the page no storage at all: IndexedDB is missing or refused. */
+export const isBlocked = (error: unknown) => !globalThis.indexedDB || (error as Error | null)?.name === "SecurityError";
 
 /** Writes title and due date only, on the task as saved now. A task that is gone is not written again. */
 export const edit = (id: number, title: string, due: string) =>
