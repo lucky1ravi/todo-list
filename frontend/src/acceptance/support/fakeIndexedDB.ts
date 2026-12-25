@@ -6,6 +6,9 @@
 
 type Listener = (event: any) => void;
 
+// The real timer, kept so that the database still answers while a test holds the page's clock.
+const setTimeout = globalThis.setTimeout;
+
 let pending = 0;
 function schedule(fn: () => void) {
   pending++;
