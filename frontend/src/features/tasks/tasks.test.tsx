@@ -220,3 +220,39 @@ test("a task being changed stays in sight when another tab marks it done", async
   expect(page.field("New title").value).toBe("Half typed");
   expect(page.text()).toContain("0 open");
 });
+
+test("the delete question starts on Cancel, keeps the keyboard, and Escape keeps the task", async () => {
+  browser.seed([task(1, "Pay rent")]);
+  const page = await openPage();
+  await page.askDelete("Pay rent");
+  const cancel = page.button("Cancel");
+  expect(document.activeElement).toBe(cancel);
+  await page.user.tab();
+  expect(document.activeElement).toBe(page.button("Delete task"));
+  await page.user.tab();
+  expect(document.activeElement).toBe(cancel);
+  await page.user.keyboard("{Escape}");
+  expect(page.queryButton("Delete task")).toBeNull();
+  expect(document.activeElement).toBe(page.button("Delete Pay rent"));
+  expect(browser.saved()).toEqual([task(1, "Pay rent")]);
+});
+
+test("deleting a task already deleted in another tab gives no message", async () => {
+  browser.seed([task(1, "Pay rent")]);
+  const page = await openPage();
+  await page.askDelete("Pay rent");
+  browser.seed([]);
+  await page.click(page.button("Delete task"));
+  expect(page.listed("Pay rent")).toBe(false);
+  expect(page.text()).not.toContain("not saved");
+});
+
+test("when a delete can't be saved, the task stays and the page says so", async () => {
+  browser.seed([task(1, "Pay rent")]);
+  const page = await openPage();
+  browser.full = true;
+  await page.remove("Pay rent");
+  expect(page.text()).toContain('"Pay rent" was not deleted');
+  expect(page.listed("Pay rent")).toBe(true);
+  expect(browser.saved()).toEqual([task(1, "Pay rent")]);
+});
