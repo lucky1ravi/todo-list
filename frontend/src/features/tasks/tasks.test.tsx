@@ -240,11 +240,21 @@ test("the delete question starts on Cancel, keeps the keyboard, and Escape keeps
 test("deleting a task already deleted in another tab gives no message", async () => {
   browser.seed([task(1, "Pay rent")]);
   const page = await openPage();
-  await page.askDelete("Pay rent");
+  await page.askAndRead("Pay rent");
   browser.seed([]);
   await page.click(page.button("Delete task"));
   expect(page.listed("Pay rent")).toBe(false);
   expect(page.text()).not.toContain("not saved");
+});
+
+test("a slow double click does not delete, also after the wait", async () => {
+  browser.seed([task(1, "Pay rent")]);
+  const page = await openPage();
+  await page.askAndRead("Pay rent");
+  fireEvent.click(page.button("Delete task"), { detail: 2 });
+  await settle();
+  expect(browser.saved()).toEqual([task(1, "Pay rent")]);
+  expect(page.queryButton("Delete task")).not.toBeNull();
 });
 
 test("when a delete can't be saved, the task stays and the page says so", async () => {

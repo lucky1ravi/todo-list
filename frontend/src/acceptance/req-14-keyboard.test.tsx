@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { holdClock, pass, releaseClock, tap } from "./support/clock";
 import { browser, openPage, settle, task } from "./support/page";
 
 type Page = Awaited<ReturnType<typeof openPage>>;
@@ -37,7 +38,11 @@ test("[REQ-14.a] add, change, mark, filter and delete can all be done by keyboar
   await tabTo(page, () => page.button("Done"));
   await press(page, "{Enter}");
   await tabTo(page, () => page.button("Delete Buy ten stamps"));
-  await press(page, "{Enter}");
+  // Enter presses the button, and the person takes two seconds to read the question.
+  holdClock();
+  tap(document.activeElement!, 0);
+  await pass(2000);
+  releaseClock();
   await tabTo(page, () => page.button("Delete task"));
   await press(page, "{Enter}");
   expect(browser.saved()).toEqual([]);

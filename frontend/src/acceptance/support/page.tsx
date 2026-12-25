@@ -5,6 +5,7 @@
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, vi } from "vitest";
+import { holdClock, pass, releaseClock, tap } from "./clock";
 import { databaseIdle, FakeIndexedDB } from "./fakeIndexedDB";
 
 export let browser = new FakeIndexedDB();
@@ -111,7 +112,16 @@ export async function openPage() {
     await settle();
   }
 
+  /** Presses the task's Delete, and takes two seconds to read the question. */
+  async function askAndRead(title: string) {
+    holdClock();
+    tap(button(exactly("Delete", title)));
+    await pass(2000);
+    releaseClock();
+  }
+
   return {
+    askAndRead,
     root,
     user,
     text,
@@ -144,7 +154,7 @@ export async function openPage() {
     },
     askDelete: (title: string) => click(button(exactly("Delete", title))),
     async remove(title: string) {
-      await click(button(exactly("Delete", title)));
+      await askAndRead(title);
       await click(button("Delete task"));
     },
     show: (name: "All" | "Open" | "Done") => click(button(name)),

@@ -5,8 +5,8 @@ import { browser, openPage, task } from "./support/page";
 test("[REQ-4.a] a confirmed delete removes the task from every view, also after a reload", async () => {
   browser.seed([task(1, "Pay rent", "", true), task(2, "Buy stamps")]);
   const page = await openPage();
-  await page.askDelete("Pay rent");
-  expect(within(page.root).queryByRole("dialog") ?? within(page.root).queryByRole("alertdialog")).not.toBeNull();
+  await page.askAndRead("Pay rent");
+  expect(within(page.root).queryByRole("dialog") ??within(page.root).queryByRole("alertdialog")).not.toBeNull();
   expect(browser.saved()).toHaveLength(2);
   await page.click(page.button("Delete task"));
   for (const view of ["All", "Open", "Done"] as const) {

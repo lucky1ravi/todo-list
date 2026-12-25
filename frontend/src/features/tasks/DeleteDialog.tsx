@@ -13,6 +13,14 @@ export function DeleteDialog({ title, onDelete, onCancel }: Props) {
 
   useEffect(() => cancelButton.current!.focus(), []);
 
+  // The question can open under the finger, and a phone may count the second tap of a double tap
+  // as a single one. So a press this soon can't be an answer to the question.
+  const canAnswer = useRef(false);
+  useEffect(() => {
+    const timer = setTimeout(() => (canAnswer.current = true), 500);
+    return () => clearTimeout(timer);
+  }, []);
+
   // Escape cancels, and Tab goes between the two buttons, wherever on the page the keyboard is.
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
@@ -40,7 +48,13 @@ export function DeleteDialog({ title, onDelete, onCancel }: Props) {
           <button type="button" ref={cancelButton} onClick={onCancel}>
             Cancel
           </button>
-          <button type="button" className="danger" ref={deleteButton} onClick={onDelete}>
+          <button
+            type="button"
+            className="danger"
+            ref={deleteButton}
+            // A slow double click can take longer than the wait, but the browser still counts it as 2.
+            onClick={(event) => canAnswer.current && event.detail < 2 && onDelete()}
+          >
             Delete task
           </button>
         </div>
