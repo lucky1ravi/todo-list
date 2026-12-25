@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { App } from "../../App";
 import { browser, openPage, task } from "../../acceptance/support/page";
-import { dueText } from "./rules";
+import { dueText, inListOrder } from "./rules";
 import * as store from "./store";
 
 test("the page opens with its heading", () => {
@@ -94,4 +94,64 @@ test("when a mark can't be saved, the task stays open and the page says so", asy
   await page.markDone("Pay rent");
   expect(page.text()).toContain('"Pay rent" was not marked done');
   expect(page.isOpen("Pay rent")).toBe(true);
+});
+
+test("a longer year is later, and tasks without a date come last, newest first", () => {
+  const list = [task(1, "None"), task(2, "Far", "12031-01-01"), task(3, "Near", "9999-12-31"), task(4, "None, newer")];
+  expect(list.sort(inListOrder).map(({ title }) => title)).toEqual(["Near", "Far", "None, newer", "None"]);
+});
+
+test("a year with a leading zero sorts by its value", () => {
+  const list = [task(1, "Next year", "2032-01-01"), task(2, "Padded", "02031-03-14"), task(3, "Same day", "2031-03-14")];
+  expect(list.sort(inListOrder).map(({ title }) => title)).toEqual(["Same day", "Padded", "Next year"]);
+});
+
+test("Escape closes the change form without saving, and goes back to Change", async () => {
+  browser.seed([task(1, "Pay rent")]);
+  const page = await openPage();
+  await page.startChange("Pay rent");
+  expect(document.activeElement).toBe(page.field("New title"));
+  page.type("New title", "Something else");
+  await page.user.keyboard("{Escape}");
+  expect(page.queryField("New title")).toBeNull();
+  expect(document.activeElement).toBe(page.button("Change Pay rent"));
+  expect(browser.saved()).toEqual([task(1, "Pay rent")]);
+});
+
+test("a half-typed date is refused in a change too", async () => {
+  browser.seed([task(1, "Pay rent", "2031-03-14")]);
+  const page = await openPage();
+  await page.startChange("Pay rent");
+  vi.spyOn(page.field("New due date (optional)"), "validity", "get").mockReturnValue({ badInput: true } as ValidityState);
+  await page.click(page.button("Save"));
+  expect(page.text()).toContain("The due date is not complete.");
+  expect(browser.saved()).toEqual([task(1, "Pay rent", "2031-03-14")]);
+});
+
+test("when a change can't be saved, the form keeps the typed text", async () => {
+  browser.seed([task(1, "Pay rent")]);
+  const page = await openPage();
+  browser.full = true;
+  await page.change("Pay rent", "Pay the rent");
+  expect(page.text()).toContain('"Pay rent" was not changed');
+  expect(page.field("New title").value).toBe("Pay the rent");
+  expect(browser.saved()).toEqual([task(1, "Pay rent")]);
+});
+
+test("edit keeps the done state as saved at that moment", async () => {
+  browser.seed([task(1, "Pay rent", "", true)]);
+  await store.edit(1, "Pay the rent", "2031-03-14");
+  expect(browser.saved()).toEqual([task(1, "Pay the rent", "2031-03-14", true)]);
+});
+
+test("a task deleted in another tab is not written again by a change", async () => {
+  browser.seed([task(1, "Pay rent")]);
+  const page = await openPage();
+  await page.startChange("Pay rent");
+  browser.seed([]);
+  page.type("New title", "Pay the rent");
+  await page.click(page.button("Save"));
+  expect(page.text()).toContain("this task was deleted in another tab");
+  expect(page.queryField("New title")).toBeNull();
+  expect(browser.saved()).toEqual([]);
 });
