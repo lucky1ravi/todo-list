@@ -26,6 +26,10 @@ button.primary { background: var(--main); color: #fff; }
 .alert { position: sticky; top: 8px; z-index: 5; max-height: 40vh; overflow: auto; box-shadow: 0 4px 14px rgba(15, 23, 32, .2); }
 .error, .alert { animation: flash .6s; }
 @keyframes flash { from { opacity: .2; } to { opacity: 1; } }
+.count { font-weight: 700; background: var(--soft); border: 1px solid var(--main); color: var(--main); border-radius: 8px; padding: 4px 14px; }
+.filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; max-width: 360px; }
+.filters button[aria-current="page"] { background: var(--main); color: #fff; cursor: default; }
+.none { padding: 28px 12px; text-align: center; color: var(--quiet); border: 1px dashed var(--edge); border-radius: 8px; }
 ul { list-style: none; margin: 0; padding: 0; }
 li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 li.late { background: var(--bad-soft); border-left: 5px solid var(--bad); padding-left: 8px; padding-right: 8px; }

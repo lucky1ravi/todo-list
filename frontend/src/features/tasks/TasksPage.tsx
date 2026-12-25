@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AddForm } from "./AddForm";
 import { EditForm } from "./EditForm";
-import { dueText, inListOrder, isPastDue, todayText, type Task } from "./rules";
+import { dueText, inListOrder, inView, isPastDue, todayText, VIEWS, type Task, type View } from "./rules";
 import * as store from "./store";
 
 const UNREADABLE = "Your saved tasks can't be read. No changes can be made, and the saved data is left as it is.";
 
 export function TasksPage() {
-  const [tasks, setTasks] = useState<Task[]>([]);
+  /** Null until the saved tasks have been read: no count or "no tasks" before that. */
+  const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [view, setView] = useState<View>("All");
   const [alert, setAlert] = useState("");
   /** The id of the task being changed. */
   const [editing, setEditing] = useState<number | null>(null);
@@ -107,6 +109,9 @@ export function TasksPage() {
     focusNext.current = null;
   });
 
+  // The task being changed stays in sight, so that another tab can't take away the typed text.
+  const shown = tasks?.filter((task) => task.id === editing || inView(task, view)).sort(inListOrder);
+
   return (
     <main>
       <header>
@@ -124,6 +129,11 @@ export function TasksPage() {
           </svg>
           To-do list
         </h1>
+        {tasks && (
+          <div className="count" role="status">
+            {tasks.filter((task) => !task.done).length} open
+          </div>
+        )}
       </header>
       {alert && (
         <p className="alert" role="alert">
@@ -133,8 +143,24 @@ export function TasksPage() {
       <div className="columns">
         <AddForm onAdd={add} />
         <section aria-label="Tasks">
+          <div className="filters">
+            {VIEWS.map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-current={name === view ? "page" : undefined}
+                onClick={() => {
+                  setView(name);
+                  setEditing(null);
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          {shown?.length === 0 && <p className="none">There are no tasks to show.</p>}
           <ul>
-            {[...tasks].sort(inListOrder).map((task) => {
+            {shown?.map((task) => {
               if (task.id === editing) {
                 return (
                   <li key={task.id} className="editing">
