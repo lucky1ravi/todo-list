@@ -25,7 +25,7 @@ jobs:
   sign-off:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions: { deployments: read, statuses: write }
+    permissions: { statuses: write }
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -39,13 +39,9 @@ jobs:
         run: |
           fail() { echo "::error::$1"; exit 1; }
           [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || fail "Give the full commit, 40 characters."
-          found=
-          for id in $(gh api "repos/$GH_REPO/deployments?sha=$VERSION&environment=staging" -q '.[].id'); do
-            ok=$(gh api "repos/$GH_REPO/deployments/$id/statuses" \
-              -q '[.[] | select(.state == "success")] | length')
-            [ "$ok" -gt 0 ] && found=yes
-          done
-          [ -n "$found" ] || fail "This version isn't on staging, so it can't have been tried."
+          ran=$(gh api "repos/$GH_REPO/commits/$VERSION/statuses?per_page=100" \
+            -q '[.[] | select(.context == "staging")][0].state')
+          [ "$ran" = success ] || fail "This version isn't on staging, so it can't have been tried."
           state=failure
           [ "$RESULT" = passed ] && state=success
           text="$RESULT by $BY. $NOTES"

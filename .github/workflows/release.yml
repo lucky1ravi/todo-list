@@ -33,8 +33,7 @@ jobs:
     permissions:
       contents: read
       checks: read
-      deployments: read
-      statuses: read
+      statuses: write
       id-token: write
     env:
       TARGET: ${{ inputs.environment }}
@@ -66,13 +65,9 @@ jobs:
             [ "$passed" -gt 0 ] || fail "The check '$check' hasn't passed for this commit."
           done
           if [ "$TARGET" = production ] && [ "$SKIP_STAGING" != true ]; then
-            found=
-            for id in $(gh api "repos/$GH_REPO/deployments?sha=$VERSION&environment=staging" -q '.[].id'); do
-              ok=$(gh api "repos/$GH_REPO/deployments/$id/statuses" \
-                -q '[.[] | select(.state == "success")] | length')
-              [ "$ok" -gt 0 ] && found=yes
-            done
-            [ -n "$found" ] || fail "Release this commit to staging first."
+            ran=$(gh api "repos/$GH_REPO/commits/$VERSION/statuses?per_page=100" \
+              -q '[.[] | select(.context == "staging")][0].state')
+            [ "$ran" = success ] || fail "Release this commit to staging first."
           fi
           if [ "$TARGET" = production ] && [ "$SKIP_UAT" != true ]; then
             # The newest answer counts.
@@ -143,3 +138,11 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && env.TARGET == 'staging' && vars.SKIP_SCAN != 'true'
         with: { name: 'scan-report', path: scan, if-no-files-found: ignore }
+
+      # Written on the commit that was released, and only when every step above passed. GitHub's
+      # own record of a deployment names the newest commit, also when an older one was asked for.
+      - name: Note that this version ran on staging
+        if: env.TARGET == 'staging'
+        run: |
+          gh api "repos/$GH_REPO/statuses/$VERSION" -f state=success -f context=staging \
+            -f description="Released to staging" > /dev/null
