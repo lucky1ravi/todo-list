@@ -256,3 +256,44 @@ test("when a delete can't be saved, the task stays and the page says so", async 
   expect(page.listed("Pay rent")).toBe(true);
   expect(browser.saved()).toEqual([task(1, "Pay rent")]);
 });
+
+test("with blocked storage the page says the tasks can't be shown, and a try is not saved", async () => {
+  browser.blocked = true;
+  const page = await openPage();
+  expect(page.text()).toContain("Your saved tasks can't be shown.");
+  await page.add("Pay rent");
+  expect(page.text()).toContain('The change was not saved: "Pay rent" was not added.');
+  expect(page.text()).not.toContain("The list shows what is really saved.");
+});
+
+test("tasks unreadable at opening refuse changes until a reload, even if they read well again", async () => {
+  browser.seed([task(1, "")]);
+  const page = await openPage();
+  browser.seed([]);
+  window.dispatchEvent(new Event("focus"));
+  await settle();
+  await page.add("Pay rent");
+  expect(page.text()).toContain('Change refused: "Pay rent" was not added.');
+  expect(page.field("Title").value).toBe("Pay rent");
+  expect(browser.saved()).toEqual([]);
+});
+
+test("a task damaged while the page is open refuses the change and keeps the last list", async () => {
+  browser.seed([task(1, "Pay rent")]);
+  const page = await openPage();
+  const damaged = [task(1, "Pay rent"), task(2, "")];
+  browser.seed(damaged);
+  await page.markDone("Pay rent");
+  expect(page.text()).toContain('Change refused: "Pay rent" was not marked done.');
+  expect(page.isOpen("Pay rent")).toBe(true);
+  expect(browser.saved()).toEqual(damaged);
+});
+
+test("a failed add shows the list as it is saved now", async () => {
+  const page = await openPage();
+  browser.seed([task(1, "From another tab")]);
+  browser.full = true;
+  await page.add("Pay rent");
+  expect(page.listed("From another tab")).toBe(true);
+  expect(page.text()).toContain("The list shows what is really saved.");
+});
