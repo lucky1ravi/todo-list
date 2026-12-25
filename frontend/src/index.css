@@ -1,25 +1,32 @@
-@import "tailwindcss";
+/* The styles of the approved prototype. */
+:root { --main: #1d4e89; --soft: #eef4fb; --line: #d7dee6; --edge: #6d7a88; --text: #18212b; --quiet: #4d5a68; --bad: #a11d14; --bad-soft: #fdeeec; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--text); background: #fbfcfd; }
 
-/* The product's colours. Change them here to match a brand. */
-@theme {
-  --color-brand: #1d4f91;
-  --color-brand-dark: #163c6e;
-  --color-ink: #17202e;
-  --color-soft: #586174;
-  --color-line: #d5d9e2;
-  --color-page: #f6f7f9;
-  --color-danger: #a32020;
-}
-
-body {
-  @apply bg-page text-ink antialiased;
-}
-
-:focus-visible {
-  @apply outline-2 outline-offset-2 outline-brand;
-}
-
-input,
-select {
-  @apply w-full rounded border border-line bg-white px-3 py-2;
-}
+main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+         padding-bottom: 14px; border-bottom: 3px solid var(--main); margin-bottom: 20px; }
+h1 { margin: 0; font-size: 28px; line-height: 1.2; color: var(--main); display: flex; align-items: center; gap: 10px; }
+.columns { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 860px) { .columns { grid-template-columns: 320px minmax(0, 1fr); gap: 32px; } }
+.panel { background: var(--soft); border-radius: 8px; padding: 16px; }
+h2 { margin: 0 0 10px; font-size: 18px; }
+label { display: block; font-weight: 600; font-size: 14px; margin: 0 0 4px; }
+input { display: block; width: 100%; min-width: 0; height: 44px; padding: 8px 10px; margin: 0 0 12px; font: inherit;
+        color: var(--text); background: #fff; border: 1px solid var(--edge); border-radius: 8px; }
+input[aria-invalid="true"] { border: 2px solid var(--bad); }
+button { min-height: 44px; min-width: 44px; padding: 6px 14px; font: inherit; font-weight: 600; cursor: pointer;
+         color: var(--main); background: #fff; border: 1px solid var(--main); border-radius: 8px; }
+button.primary { background: var(--main); color: #fff; }
+:focus-visible { outline: 3px solid #d97706; outline-offset: 2px; }
+.wide { width: 100%; }
+.error { color: var(--bad); font-weight: 600; margin: -6px 0 12px; font-size: 15px; }
+.alert { background: var(--bad-soft); border: 2px solid var(--bad); color: var(--bad); border-radius: 8px; padding: 12px 14px; margin: 0 0 20px; font-weight: 600; overflow-wrap: anywhere; }
+/* The message stays at the top of the window, however far down the list the person is. */
+.alert { position: sticky; top: 8px; z-index: 5; max-height: 40vh; overflow: auto; box-shadow: 0 4px 14px rgba(15, 23, 32, .2); }
+.error, .alert { animation: flash .6s; }
+@keyframes flash { from { opacity: .2; } to { opacity: 1; } }
+ul { list-style: none; margin: 0; padding: 0; }
+li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; color: var(--quiet); }

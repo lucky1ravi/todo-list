@@ -1,12 +1,10 @@
 import { ErrorBoundary } from "./ErrorBoundary";
-import { Welcome } from "./features/welcome/Welcome";
+import { TasksPage } from "./features/tasks/TasksPage";
 
 export function App() {
   return (
     <ErrorBoundary>
-      <main className="mx-auto max-w-3xl px-4 py-10">
-        <Welcome />
-      </main>
+      <TasksPage />
     </ErrorBoundary>
   );
 }
