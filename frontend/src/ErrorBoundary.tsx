@@ -13,7 +13,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { broken: 
       return this.props.children;
     }
     return (
-      <p role="alert" className="p-6 text-danger">
+      <p role="alert" className="alert">
         Something went wrong on this page. Reload it to start again.
       </p>
     );
