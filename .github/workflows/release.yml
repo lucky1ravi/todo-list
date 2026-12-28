@@ -2,6 +2,8 @@
 # (Actions, Release, Run workflow). It releases only a commit of main whose tests passed,
 # and to production only what has run on staging and passed UAT. See infra/README.md.
 name: Release
+# The factory reads this name to show what runs where. Keep its form.
+run-name: Release ${{ inputs.version || github.sha }} to ${{ inputs.environment }}
 
 on:
   workflow_dispatch:

@@ -1,6 +1,8 @@
 # A person who tried the version on staging says here whether it may go to production.
 # Actions, UAT sign-off, Run workflow. Release refuses production without a "passed".
 name: UAT sign-off
+# The factory reads this name to show the answer. Keep its form.
+run-name: UAT ${{ inputs.result }} ${{ inputs.version }}
 
 on:
   workflow_dispatch:
